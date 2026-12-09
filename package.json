@@ -1,0 +1,46 @@
+{
+  "name": "e-commerce-store",
+  "version": "1.0.0",
+  "main": "backend/local-server.js",
+  "scripts": {
+    "dev": "docker compose up --build",
+    "lint": "npm run lint --prefix frontend",
+    "format": "npm run format --prefix frontend",
+    "format:check": "npm run format:check --prefix frontend",
+    "dev:backend": "nodemon backend/local-server.js",
+    "start": "node backend/local-server.js",
+    "db:migrate": "node backend/run-migrations.js",
+    "build": "npm install && npm install --prefix frontend && npm run build --prefix frontend",
+    "test": "vitest run --config vitest.config.js && npm run test --prefix frontend",
+    "test:integration": "vitest run --config vitest.integration.config.js",
+    "test:all": "npm test && npm run test:integration",
+    "postman:seed": "node tests/postman/seed-postman-data.mjs",
+    "test:postman": "npm run postman:seed && newman run tests/postman/Thread-Theory-API.postman_collection.json --environment tests/postman/Thread-Theory-Test.postman_environment.json",
+    "test:watch": "npm run test:watch --prefix frontend",
+    "test:coverage": "npm run test:coverage:backend && npm run test:coverage:frontend",
+    "test:coverage:backend": "vitest run --coverage --config vitest.config.js",
+    "test:coverage:frontend": "npm run test:coverage --prefix frontend",
+    "test:coverage:integration": "vitest run --coverage --config vitest.integration.config.js",
+    "test:coverage:all": "npm run test:coverage && npm run test:coverage:integration"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.5.0",
+    "express": "^4.22.2",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^3.2.7",
+    "newman": "^6.2.3",
+    "nodemon": "^3.1.9",
+    "supertest": "^7.1.4",
+    "vitest": "^3.2.4"
+  }
+}

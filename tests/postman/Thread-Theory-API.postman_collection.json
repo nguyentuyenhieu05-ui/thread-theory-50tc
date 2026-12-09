@@ -1,0 +1,1632 @@
+{
+  "info": {
+    "name": "Thread Theory Store - Course MVP API Tests (50 cases)",
+    "description": "50 sequential functional test cases for the course MVP. Covers authentication, catalog, product administration, cart and inventory, profile and wishlist, coupon checkout and orders, reviews, questions, contact, newsletter simulation, notifications, and independent sessions. Run against the isolated PostgreSQL test database only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "5d006e79-6a78-4fb4-9a29-6b81525f1c41"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "fixtureToken",
+      "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "runEmail",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Health and authentication",
+      "item": [
+        {
+          "name": "[TC-001] Service health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = `${Date.now()}-${Math.floor(Math.random()*1000000)}`; pm.collectionVariables.set('runId',runId); pm.collectionVariables.set('runEmail',`postman-${runId}@example.test`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Database health is OK\", function () { pm.expect(pm.response.json().status).to.eql('ok'); });"
+                ]
+              }
+            }
+          ],
+          "id": "bdb85bb9-dcea-49eb-8a7d-316d0dc2dbca"
+        },
+        {
+          "name": "[TC-002] Profile without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ],
+          "id": "e7d4290b-1c5e-4f0e-88d2-7b8887be2c78"
+        },
+        {
+          "name": "[TC-003] Signup valid customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/signup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Customer\",\n  \"email\": \"{{runEmail}}\",\n  \"password\": \"PostmanTest123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Creates user and bearer token\", function () { const d=pm.response.json(); pm.expect(d.user.email).to.eql(pm.collectionVariables.get('runEmail')); pm.expect(d.accessToken).to.be.a('string').and.not.empty; pm.collectionVariables.set('customerToken',d.accessToken); pm.collectionVariables.set('customerId',d.user._id); });"
+                ]
+              }
+            }
+          ],
+          "id": "460c541a-77db-440f-8d71-64f88fdad404"
+        },
+        {
+          "name": "[TC-004] Read authenticated profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Profile belongs to registered customer\", function () { pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('runEmail')); });"
+                ]
+              }
+            }
+          ],
+          "id": "64a286f6-406d-4453-a06f-589bac351c8a"
+        },
+        {
+          "name": "[TC-005] Login admin fixture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Admin token has admin role\", function () { const d=pm.response.json(); pm.expect(d.user.role).to.eql('admin'); pm.collectionVariables.set('adminToken',d.accessToken); pm.collectionVariables.set('adminId',d.user._id); });"
+                ]
+              }
+            }
+          ],
+          "id": "2acae6a9-6db2-4ed0-b1f5-e8685430cab6"
+        },
+        {
+          "name": "[TC-006] Login coupon fixture customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{fixtureEmail}}\",\n  \"password\": \"{{fixturePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Fixture customer token is returned\", function () { const d=pm.response.json(); pm.expect(d.user.role).to.eql('customer'); pm.collectionVariables.set('fixtureToken',d.accessToken); pm.collectionVariables.set('fixtureId',d.user._id); });"
+                ]
+              }
+            }
+          ],
+          "id": "fcfa669b-5925-4e7d-8cd2-2712890c0aac"
+        }
+      ]
+    },
+    {
+      "name": "02 - Catalog, search and product detail",
+      "item": [
+        {
+          "name": "[TC-007] List products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Product list has pagination\", function () { const d=pm.response.json(); pm.expect(d.products).to.be.an('array').that.is.not.empty; pm.expect(d.pagination.total).to.be.above(0); });"
+                ]
+              }
+            }
+          ],
+          "id": "f4bb7126-b872-4b09-a598-e3b951b718c1"
+        },
+        {
+          "name": "[TC-008] Search matching keyword",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products?search=Denim"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Matching search has results\", function () { pm.expect(pm.response.json().products.length).to.be.above(0); });"
+                ]
+              }
+            }
+          ],
+          "id": "f461527c-1a0d-4073-8eb9-1156d6d02337"
+        },
+        {
+          "name": "[TC-009] Read known product",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products/{{sampleProductId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Known product has required fields\", function () { const p=pm.response.json(); pm.expect(p._id).to.eql(pm.environment.get('sampleProductId')); pm.expect(p.price).to.be.a('number'); });"
+                ]
+              }
+            }
+          ],
+          "id": "d0bbb079-a1d6-4364-a226-42aa7c1a7e27"
+        }
+      ]
+    },
+    {
+      "name": "03 - Admin product management",
+      "item": [
+        {
+          "name": "[TC-010] Create product with variants",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Variant Item\",\n  \"description\": \"Created by Postman automated cases\",\n  \"price\": 20,\n  \"stock\": 5,\n  \"lowStockThreshold\": 1,\n  \"image\": \"/tshirts.jpg\",\n  \"category\": \"t-shirts\",\n  \"variants\": [\n    {\n      \"_id\": \"size-m\",\n      \"name\": \"M\",\n      \"price\": 20,\n      \"stock\": 2\n    },\n    {\n      \"_id\": \"size-l\",\n      \"name\": \"L\",\n      \"price\": 21,\n      \"stock\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Created product id is saved\", function () { const p=pm.response.json(); pm.expect(p._id).to.be.a('string'); pm.expect(p.variants).to.have.length(2); pm.collectionVariables.set('testProductId',p._id); });"
+                ]
+              }
+            }
+          ],
+          "id": "c5f7caea-3083-4d61-a339-5b2a78fd97e1"
+        },
+        {
+          "name": "[TC-011] Read created product",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products/{{testProductId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Created product is persisted\", function () { pm.expect(pm.response.json().name).to.eql('Postman Variant Item'); });"
+                ]
+              }
+            }
+          ],
+          "id": "f82f006d-61a1-4ce0-8b49-65ab02c01fd4"
+        },
+        {
+          "name": "[TC-012] Update product fields",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{testProductId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Variant Updated\",\n  \"description\": \"Edited by automated case\",\n  \"price\": 24,\n  \"stock\": 5,\n  \"lowStockThreshold\": 2,\n  \"image\": \"/tshirts.jpg\",\n  \"category\": \"jackets\",\n  \"variants\": [\n    {\n      \"_id\": \"size-m\",\n      \"name\": \"M\",\n      \"price\": 24,\n      \"stock\": 2\n    },\n    {\n      \"_id\": \"size-l\",\n      \"name\": \"L\",\n      \"price\": 25,\n      \"stock\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Updated fields are returned\", function () { pm.expect(pm.response.json().product).to.include({name:'Postman Variant Updated',price:24,category:'jackets'}); });"
+                ]
+              }
+            }
+          ],
+          "id": "adf5697a-e4c7-4897-99a1-a6a22bd0ec5c"
+        },
+        {
+          "name": "[TC-013] Reject invalid product update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{testProductId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"description\": \"\",\n  \"price\": -1,\n  \"stock\": -1,\n  \"image\": \"\",\n  \"category\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "id": "8de650d9-a5d5-4cb9-8b4f-6e43c37002bf"
+        },
+        {
+          "name": "[TC-014] Customer cannot create product",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Forbidden\",\n  \"description\": \"No\",\n  \"price\": 1,\n  \"stock\": 1,\n  \"image\": \"/tshirts.jpg\",\n  \"category\": \"t-shirts\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "id": "bfd76ec7-8018-42e2-9eef-b6ee53e86f1f"
+        }
+      ]
+    },
+    {
+      "name": "04 - Cart and inventory",
+      "item": [
+        {
+          "name": "[TC-015] Read cart without login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ],
+          "id": "7b78c846-599b-403d-b30c-1739c569025d"
+        },
+        {
+          "name": "[TC-016] Customer cart starts empty",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"New customer cart is empty\", function () { pm.expect(pm.response.json()).to.have.length(0); });"
+                ]
+              }
+            }
+          ],
+          "id": "b1ed113b-acb1-425e-b93b-56cdac6bf534"
+        },
+        {
+          "name": "[TC-017] Add available product",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cart",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{sampleProductId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Added item belongs to requested product\", function () { pm.expect(pm.response.json()[0]._id).to.eql(pm.environment.get('sampleProductId')); });"
+                ]
+              }
+            }
+          ],
+          "id": "8835c8c2-7283-4a87-8bd0-aaf7a7ca2d00"
+        },
+        {
+          "name": "[TC-018] Update cart quantity",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cart/{{sampleProductId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Quantity is updated\", function () { pm.expect(pm.response.json()[0].quantity).to.eql(3); });"
+                ]
+              }
+            }
+          ],
+          "id": "f18da0d1-4531-4401-869f-1c66b619835d"
+        },
+        {
+          "name": "[TC-019] Reject quantity above inventory",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cart/{{sampleProductId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 26\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "id": "32557e53-8e51-4f94-a558-0978f68e2c70"
+        },
+        {
+          "name": "[TC-020] Remove cart item",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cart",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{sampleProductId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "id": "1fbe63ed-0c42-4b38-b9c1-7a82917358fd"
+        }
+      ]
+    },
+    {
+      "name": "05 - Profile, addresses and wishlist",
+      "item": [
+        {
+          "name": "[TC-021] Update profile name",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/account/profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Updated Customer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "id": "1d8b627f-160b-4d51-ab4b-5c9006ebb56d"
+        },
+        {
+          "name": "[TC-022] Profile reflects saved name",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Profile retains successful update\", function () { pm.expect(pm.response.json().name).to.eql('Postman Updated Customer'); });"
+                ]
+              }
+            }
+          ],
+          "id": "b4d02c80-a808-4bd9-92a9-beedeea5d074"
+        },
+        {
+          "name": "[TC-023] Add product to wishlist",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/account/wishlist/{{sampleProductId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Wishlist toggle adds product\", function () { pm.expect(pm.response.json().wishlisted).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "id": "a717244c-9b52-427a-93aa-80a1d539fc0d"
+        },
+        {
+          "name": "[TC-024] Wishlist includes saved product",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/account/wishlist"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Saved product appears in wishlist\", function () { pm.expect(pm.response.json().products.some(p=>p._id===pm.environment.get('sampleProductId'))).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "id": "87478e0a-751f-4ea4-893e-ab70a49197b4"
+        },
+        {
+          "name": "[TC-025] Toggle product off wishlist",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/account/wishlist/{{sampleProductId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Second toggle removes product\", function () { pm.expect(pm.response.json().wishlisted).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "id": "70cbb0c5-e465-40d5-985a-7b277d7b0f62"
+        }
+      ]
+    },
+    {
+      "name": "06 - Coupons, checkout and orders",
+      "item": [
+        {
+          "name": "[TC-026] Fixture coupon is available",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/coupons"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Fixture has seeded coupon\", function () { const d=pm.response.json(); pm.expect(d.code).to.eql('POSTMAN10'); pm.expect(d.discountPercentage).to.eql(10); });"
+                ]
+              }
+            }
+          ],
+          "id": "579f45dc-4d6a-48ff-aee1-d26b811a2f3a"
+        },
+        {
+          "name": "[TC-027] Checkout empty cart is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/create-checkout-session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shippingAddress\": {\n    \"name\": \"Postman Test Customer\",\n    \"line1\": \"1 Test Street\",\n    \"city\": \"Test City\",\n    \"state\": \"TS\",\n    \"postalCode\": \"12345\",\n    \"country\": \"US\",\n    \"phone\": \"5550100\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "id": "7beddf3e-ddc7-482a-ac0b-28174147e738"
+        },
+        {
+          "name": "[TC-028] Add checkout fixture product",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cart",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{sampleProductId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "id": "4dd32839-1a9f-4322-8251-6be7dbe3d3bd"
+        },
+        {
+          "name": "[TC-029] Create coupon fixture address",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/account/addresses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test Customer\",\n  \"line1\": \"1 Test Street\",\n  \"city\": \"Test City\",\n  \"state\": \"TS\",\n  \"postalCode\": \"12345\",\n  \"country\": \"US\",\n  \"phone\": \"5550100\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Fixture address id is saved\", function () { pm.collectionVariables.set('fixtureAddressId',pm.response.json().addresses[0]._id); });"
+                ]
+              }
+            }
+          ],
+          "id": "6a9d665d-94c6-43a8-a3c2-386895ada320"
+        },
+        {
+          "name": "[TC-030] Create checkout with valid coupon",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/create-checkout-session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shippingAddress\": {\n    \"name\": \"Postman Test Customer\",\n    \"line1\": \"1 Test Street\",\n    \"city\": \"Test City\",\n    \"state\": \"TS\",\n    \"postalCode\": \"12345\",\n    \"country\": \"US\",\n    \"phone\": \"5550100\"\n  },\n  \"couponCode\": \"POSTMAN10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Checkout returns simulation session\", function () { const d=pm.response.json(); pm.expect(d.paymentMode).to.eql('simulated'); pm.expect(d.sessionId).to.be.a('string'); pm.collectionVariables.set('checkoutSessionId',d.sessionId); });"
+                ]
+              }
+            }
+          ],
+          "id": "3ad34c76-744a-4858-8ee6-5d722a139338"
+        },
+        {
+          "name": "[TC-031] Confirm simulated payment once",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/checkout-success",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"{{checkoutSessionId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Order id is returned\", function () { const d=pm.response.json(); pm.expect(d.success).to.eql(true); pm.collectionVariables.set('orderId',d.orderId); });"
+                ]
+              }
+            }
+          ],
+          "id": "fc47a6af-1a58-42fa-97eb-42c0a7983168"
+        },
+        {
+          "name": "[TC-032] Order total includes coupon discount",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"10 percent discount applied to $79\", function () { pm.expect(Number(pm.response.json().order.totalAmount)).to.eql(71.1); });"
+                ]
+              }
+            }
+          ],
+          "id": "777db89b-e68f-4231-9a5a-dae897dd283c"
+        },
+        {
+          "name": "[TC-033] Customer order list contains own order",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Own order is listed\", function () { pm.expect(pm.response.json().orders.some(o=>o._id===pm.collectionVariables.get('orderId'))).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "id": "ef9dec59-afe3-4bde-8284-4b71cb616db8"
+        },
+        {
+          "name": "[TC-034] Another customer cannot read fixture order",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "id": "4641ebbe-ecf0-4eca-9c49-e76d9e2c47d1"
+        }
+      ]
+    },
+    {
+      "name": "07 - Reviews and product questions",
+      "item": [
+        {
+          "name": "[TC-035] Create verified pending review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/account/reviews/{{sampleProductId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"title\": \"Good quality\",\n  \"comment\": \"The item matches the description.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Review is pending and verified\", function () { const d=pm.response.json(); pm.expect(d.status).to.eql('pending'); pm.expect(d.verifiedPurchase).to.eql(true); pm.collectionVariables.set('reviewId',d._id); });"
+                ]
+              }
+            }
+          ],
+          "id": "4c018b41-f080-4258-b0f2-3c00fd20e79e"
+        },
+        {
+          "name": "[TC-036] Admin approves purchased review",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reviews/{{reviewId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "id": "93bb924b-38d7-47cb-a585-81b448f9fa32"
+        },
+        {
+          "name": "[TC-037] Approved review is public and verified",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/account/reviews/{{sampleProductId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Approved review and average are visible\", function () { const d=pm.response.json(); const r=d.reviews.find(x=>x._id===pm.collectionVariables.get('reviewId')); pm.expect(r).to.exist; pm.expect(r.verifiedPurchase).to.eql(true); pm.expect(d.average).to.eql(5); });"
+                ]
+              }
+            }
+          ],
+          "id": "0e3a85d5-2c33-44b5-a178-04a9aa223f95"
+        },
+        {
+          "name": "[TC-038] Create product question",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions/{{sampleProductId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Does this item have a relaxed fit?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Question is persisted\", function () { pm.collectionVariables.set('questionId',pm.response.json()._id); });"
+                ]
+              }
+            }
+          ],
+          "id": "3a71b158-8b3c-4c17-aa31-3ab4ca694a3d"
+        },
+        {
+          "name": "[TC-039] Admin answers question",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions/{{questionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"Yes, it has a relaxed fit.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "id": "73d4d454-3621-46cc-acd7-15d2b2e20439"
+        },
+        {
+          "name": "[TC-040] Question response shows admin answer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/questions/{{sampleProductId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Answer is visible to shoppers\", function () { const q=pm.response.json().questions.find(x=>x._id===pm.collectionVariables.get('questionId')); pm.expect(q.answer).to.eql('Yes, it has a relaxed fit.'); });"
+                ]
+              }
+            }
+          ],
+          "id": "563c1574-122c-475b-b534-fdbc7789825d"
+        }
+      ]
+    },
+    {
+      "name": "08 - Contact, newsletter and subscriber support",
+      "item": [
+        {
+          "name": "[TC-041] Submit valid contact form",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/support/contact",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Contact\",\n  \"email\": \"{{runEmail}}\",\n  \"subject\": \"Postman test {{runId}}\",\n  \"message\": \"Automated contact request.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Contact id is returned\", function () { pm.expect(pm.response.json().contactId).to.be.a('string'); pm.collectionVariables.set('contactId',pm.response.json().contactId); });"
+                ]
+              }
+            }
+          ],
+          "id": "09fe8c90-49be-4ba8-8a0e-cb0bd96d9b06"
+        },
+        {
+          "name": "[TC-042] Admin resolves contact",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/support/contact/{{contactId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"resolved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "id": "56a0fdff-4842-4c2d-9667-069e0a81a156"
+        },
+        {
+          "name": "[TC-043] Subscribe valid email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/support/subscribe",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman-{{runId}}@example.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ],
+          "id": "8392e751-6c84-4584-862b-cc8505cfb4eb"
+        },
+        {
+          "name": "[TC-044] Unsubscribe subscriber",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/support/unsubscribe?email=postman-{{runId}}%40example.test"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "id": "4b56de8b-6e1e-4eef-8dfb-b6e33521d0e8"
+        },
+        {
+          "name": "[TC-045] Save simulated newsletter campaign",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/support/newsletter/send",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Postman test {{runId}} campaign\",\n  \"html\": \"<p>Automated test only</p>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Campaign is explicitly simulated\", function () { pm.expect(pm.response.json().message).to.include('No email was sent'); });"
+                ]
+              }
+            }
+          ],
+          "id": "75bbdca8-d652-41c8-b6a3-8a6643aa1091"
+        },
+        {
+          "name": "[TC-046] Fixture sees its seeded unread notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Fixture owns two unread notices\", function () { const d=pm.response.json(); pm.expect(d.notifications).to.have.length(2); pm.expect(d.unread).to.eql(2); pm.collectionVariables.set('notificationId',d.notifications[0]._id); });"
+                ]
+              }
+            }
+          ],
+          "id": "7166329b-dd05-46c2-a0f7-e0c67d60b6bf"
+        },
+        {
+          "name": "[TC-047] Mark one own notification read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/{{notificationId}}/read"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Read endpoint confirms success\", function () { pm.expect(pm.response.json().success).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "id": "41d77a7d-c14b-4917-a48c-b3ecc252a7ff"
+        }
+      ]
+    },
+    {
+      "name": "09 - Session-specific logout",
+      "item": [
+        {
+          "name": "[TC-048] Logout revokes current customer token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Logout response is returned\", function () { pm.expect(pm.response.json().message).to.eql('Logged out'); });"
+                ]
+              }
+            }
+          ],
+          "id": "505b4355-423f-43d1-91af-a25ec7b2a519"
+        },
+        {
+          "name": "[TC-049] Revoked customer token cannot access profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ],
+          "id": "33198e8c-5a92-4e07-9371-04547bfd90a1"
+        },
+        {
+          "name": "[TC-050] Other tab fixture remains authenticated",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fixtureToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Logging out one session does not revoke another\", function () { pm.expect(pm.response.json()._id).to.eql(pm.collectionVariables.get('fixtureId')); });"
+                ]
+              }
+            }
+          ],
+          "id": "538a7a4e-c3df-4673-b487-4aa32c878b60"
+        }
+      ]
+    }
+  ]
+}

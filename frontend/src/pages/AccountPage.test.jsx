@@ -1,0 +1,65 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+const mocks = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn(), success: vi.fn(), error: vi.fn(), checkAuth: vi.fn(), user: { _id: "u1", name: "Buyer", email: "buyer@example.com", addresses: [{ _id: "a1", label: "Home", name: "Buyer", line1: "1 Road", city: "City", state: "ST", postalCode: "10000", country: "US", isDefault: true }] } }));
+vi.mock("../lib/axios", () => ({ default: { get: mocks.get, patch: mocks.patch, post: mocks.post, delete: mocks.delete } }));
+vi.mock("../stores/useUserStore", () => ({ useUserStore: () => ({ user: mocks.user, checkAuth: mocks.checkAuth }) }));
+vi.mock("react-hot-toast", () => ({ toast: { success: mocks.success, error: mocks.error } }));
+import AccountPage from "./AccountPage";
+
+describe("Hồ sơ, địa chỉ và danh sách yêu thích", () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.get.mockResolvedValue({ data: { products: [{ _id: "p1", name: "Tee", price: "20", image: "/tee.jpg" }] } }); });
+  it("Cập nhật hồ sơ và tải lại user hiện tại", async () => {
+    const user = userEvent.setup();
+    mocks.patch.mockResolvedValue({ data: {} });
+    render(<MemoryRouter><AccountPage /></MemoryRouter>);
+    const name = screen.getByLabelText("Tên");
+    await user.clear(name);
+    await user.type(name, "Buyer Updated");
+    await user.click(screen.getByRole("button", { name: "Lưu hồ sơ" }));
+    expect(mocks.patch).toHaveBeenCalledWith("/account/profile", { name: "Buyer Updated" });
+    expect(mocks.checkAuth).toHaveBeenCalled();
+    expect(mocks.success).toHaveBeenCalledWith("Đã cập nhật hồ sơ");
+  });
+  it("Thêm địa chỉ, xóa trắng form và xóa địa chỉ đã lưu", async () => {
+    const user = userEvent.setup();
+    const saved = { _id: "a2", label: "Trang chủ", name: "Buyer", line1: "2 Road", city: "City", state: "ST", postalCode: "20000", country: "US" };
+    mocks.post.mockResolvedValue({ data: { addresses: [saved] } });
+    mocks.delete.mockResolvedValue({ data: { addresses: [] } });
+    render(<MemoryRouter><AccountPage /></MemoryRouter>);
+    await user.type(screen.getByPlaceholderText("Họ và tên"), "Buyer");
+    await user.type(screen.getByPlaceholderText("Địa chỉ"), "2 Road");
+    await user.type(screen.getByPlaceholderText("Thành phố"), "City");
+    await user.type(screen.getByPlaceholderText("Tỉnh / thành"), "ST");
+    await user.type(screen.getByPlaceholderText("Mã bưu chính"), "20000");
+    await user.click(screen.getByRole("button", { name: "Thêm địa chỉ" }));
+    expect(mocks.post).toHaveBeenCalledWith("/account/addresses", expect.objectContaining({ name: "Buyer", line1: "2 Road", city: "City" }));
+    expect(screen.getByPlaceholderText("Họ và tên")).toHaveValue("");
+    expect(screen.getByText((value) => value.includes("2 Road") && value.includes("City") && value.includes("20000"))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Xóa địa chỉ" }));
+    expect(mocks.delete).toHaveBeenCalledWith("/account/addresses/a2");
+  });
+  it("Xóa sản phẩm yêu thích khi thành công và báo lỗi profile/địa chỉ/wishlist", async () => {
+    const user = userEvent.setup();
+    mocks.patch.mockRejectedValueOnce({ response: { data: { message: "Profile denied" } } }).mockResolvedValueOnce({});
+    mocks.post.mockRejectedValueOnce(new Error("offline"));
+    mocks.delete.mockRejectedValueOnce(new Error("offline"));
+    render(<MemoryRouter><AccountPage /></MemoryRouter>);
+    await screen.findByText("Tee");
+    await user.click(screen.getByRole("button", { name: "Lưu hồ sơ" }));
+    expect(mocks.error).toHaveBeenCalledWith("Profile denied");
+    await user.type(screen.getByPlaceholderText("Họ và tên"), "Buyer");
+    await user.type(screen.getByPlaceholderText("Địa chỉ"), "2 Road");
+    await user.type(screen.getByPlaceholderText("Thành phố"), "City");
+    await user.type(screen.getByPlaceholderText("Tỉnh / thành"), "ST");
+    await user.type(screen.getByPlaceholderText("Mã bưu chính"), "20000");
+    await user.click(screen.getByRole("button", { name: "Thêm địa chỉ" }));
+    expect(mocks.error).toHaveBeenCalledWith("Không thể lưu địa chỉ");
+    await user.click(screen.getByRole("button", { name: "Xóa" }));
+    expect(screen.queryByText("Tee")).not.toBeInTheDocument();
+    expect(mocks.patch).toHaveBeenLastCalledWith("/account/wishlist/p1");
+    await user.click(screen.getByRole("button", { name: "Xóa địa chỉ" }));
+    expect(mocks.error).toHaveBeenCalledWith("Không thể xóa địa chỉ");
+  });
+});
