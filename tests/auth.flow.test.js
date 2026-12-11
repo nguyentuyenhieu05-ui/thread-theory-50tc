@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import { authenticateUser } from '../backend/auth-service.js';
 
 vi.mock('pg', () => {
   const users = new Map();
@@ -44,6 +45,36 @@ beforeAll(async () => {
 
 afterEach(() => vi.restoreAllMocks());
 
+describe('Hàm xử lý đăng nhập trực tiếp', () => {
+  it.each([
+    { moTa: 'email không tồn tại', user: null, password: 'pw', expectedOk: false, expectedStatus: 401 },
+    { moTa: 'sai mật khẩu', user: { email: 'a@example.com', password: 'hash' }, password: 'wrong', expectedOk: false, expectedStatus: 401 },
+    { moTa: 'đúng thông tin', user: { email: 'a@example.com', password: 'hash' }, password: 'right', expectedOk: true, expectedStatus: 200 },
+  ])('xử lý $moTa', async ({ user, password, expectedOk, expectedStatus }) => {
+    const findUserByEmail = vi.fn().mockResolvedValue(user);
+    const verifyPassword = vi.fn().mockResolvedValue(Boolean(user && password === 'right'));
+    const createSession = vi.fn().mockResolvedValue({ user: { email: user?.email }, accessToken: 'test-token' });
+
+    const result = await authenticateUser(
+      { email: 'A@Example.com', password },
+      { findUserByEmail, verifyPassword, createSession },
+    );
+
+    expect(result.ok).toBe(expectedOk);
+    expect(result.status).toBe(expectedStatus);
+    expect(findUserByEmail).toHaveBeenCalledWith('a@example.com');
+    if (expectedOk) {
+      expect(result.body.accessToken).toBe('test-token');
+      expect(createSession).toHaveBeenCalledWith(user);
+    } else {
+      expect(result.body).toEqual({ message: 'Invalid credentials' });
+      expect(createSession).not.toHaveBeenCalled();
+    }
+    if (user) expect(verifyPassword).toHaveBeenCalledWith(password, user.password);
+    else expect(verifyPassword).not.toHaveBeenCalled();
+  });
+});
+
 describe('Đăng ký và đăng nhập', () => {
   it('Đăng ký xong vẫn đăng nhập và có thể đăng nhập lại', async () => {
     const email = 'new-user@example.com';
@@ -81,39 +112,64 @@ describe('Đăng ký và đăng nhập', () => {
     expect(duplicate.body.message).toBe('Already exists');
   });
 
-  it('Từ chối thông tin đăng nhập sai và không tạo phiên', async () => {
-    const response = await request(app).post('/api/auth/login').send({ email: 'unknown@example.com', password: 'wrong-password' });
-    expect(response.status).toBe(401);
-    expect((await clientFor().get('/api/auth/profile')).status).toBe(401);
-  });
-
-  it('Từ chối sai mật khẩu và không cấp token', async () => {
-    const credentials = { name: 'Login Branch', email: 'login-branch@example.com', password: 'correct123' };
-    const signup = await request(app).post('/api/auth/signup').send(credentials);
-    expect(signup.status).toBe(200);
+  it.each([
+    {
+      moTa: 'Email chưa tồn tại',
+      emailDangNhap: 'unknown@example.com',
+      matKhauDangNhap: 'wrong-password',
+      taoTaiKhoanTruoc: false,
+      emailTaiKhoan: null,
+      matKhauTaiKhoan: null,
+      emailMongDoi: null,
+      statusMongDoi: 401,
+      thongBaoMongDoi: 'Invalid credentials',
+    },
+    {
+      moTa: 'Mật khẩu không đúng',
+      emailDangNhap: 'wrong-password@example.com',
+      matKhauDangNhap: 'incorrect123',
+      taoTaiKhoanTruoc: true,
+      emailTaiKhoan: 'wrong-password@example.com',
+      matKhauTaiKhoan: 'correct123',
+      emailMongDoi: null,
+      statusMongDoi: 401,
+      thongBaoMongDoi: 'Invalid credentials',
+    },
+    {
+      moTa: 'Email viết hoa khác chữ thường',
+      emailDangNhap: 'CASE-LOGIN@EXAMPLE.COM',
+      matKhauDangNhap: 'correct123',
+      taoTaiKhoanTruoc: true,
+      emailTaiKhoan: 'case-login@example.com',
+      matKhauTaiKhoan: 'correct123',
+      emailMongDoi: 'case-login@example.com',
+      statusMongDoi: 200,
+      thongBaoMongDoi: null,
+    },
+  ])('Xử lý đăng nhập: $moTa', async (boDuLieu) => {
+    if (boDuLieu.taoTaiKhoanTruoc) {
+      const signup = await request(app).post('/api/auth/signup').send({
+        name: 'Parameterized Login',
+        email: boDuLieu.emailTaiKhoan,
+        password: boDuLieu.matKhauTaiKhoan,
+      });
+      expect(signup.status).toBe(200);
+    }
 
     const response = await request(app).post('/api/auth/login').send({
-      email: credentials.email,
-      password: 'incorrect123',
+      email: boDuLieu.emailDangNhap,
+      password: boDuLieu.matKhauDangNhap,
     });
 
-    expect(response.status).toBe(401);
-    expect(response.body).toEqual({ message: 'Invalid credentials' });
-    expect(response.body.accessToken).toBeUndefined();
-  });
-
-  it('Cho đăng nhập khi email khác chữ hoa/thường', async () => {
-    const credentials = { name: 'Case Login', email: 'case-login@example.com', password: 'correct123' };
-    await request(app).post('/api/auth/signup').send(credentials);
-
-    const response = await request(app).post('/api/auth/login').send({
-      email: 'CASE-LOGIN@EXAMPLE.COM',
-      password: credentials.password,
-    });
-
-    expect(response.status).toBe(200);
-    expect(response.body.user.email).toBe(credentials.email);
-    expect(response.body.accessToken).toBeTruthy();
+    expect(response.status).toBe(boDuLieu.statusMongDoi);
+    if (boDuLieu.statusMongDoi === 200) {
+      expect(response.body.user.email).toBe(boDuLieu.emailMongDoi);
+      expect(response.body.accessToken).toBeTruthy();
+    } else {
+      expect(response.body).toEqual({ message: boDuLieu.thongBaoMongDoi });
+      expect(response.body.accessToken).toBeUndefined();
+      expect((await clientFor().get('/api/auth/profile')).status).toBe(401);
+    }
   });
 
   it('Yêu cầu bearer token khi xem hồ sơ', async () => {

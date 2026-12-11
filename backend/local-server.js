@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import dotenv from "dotenv";
 import { runMigrations } from "./migrate.js";
+import { authenticateUser } from "./auth-service.js";
 dotenv.config();
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -142,14 +143,17 @@ app.post(
 app.post(
   "/api/auth/login",
   safe(async (req, res) => {
-    const u = (
-      await q("select * from users where email=$1", [
-        (req.body.email || "").toLowerCase(),
-      ])
-    ).rows[0];
-    if (!u || !(await bcrypt.compare(req.body.password || "", u.password)))
-      return res.status(401).json({ message: "Invalid credentials" });
-    login(res, u);
+    const result = await authenticateUser(req.body, {
+      findUserByEmail: async (email) =>
+        (await q("select * from users where email=$1", [email])).rows[0],
+      verifyPassword: bcrypt.compare,
+      createSession: (account) =>
+        new Promise((resolve) => {
+          const response = { json: resolve };
+          login(response, account);
+        }),
+    });
+    res.status(result.status).json(result.body);
   }),
 );
 app.post(
